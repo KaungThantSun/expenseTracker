@@ -1,0 +1,14 @@
+[
+    {
+        "category": "food",
+        "amount": 100.0,
+        "description": "lunch",
+        "date": "2026-11-24"
+    },
+    {
+        "category": "utility bill",
+        "amount": 2000.0,
+        "description": "electric bill",
+        "date": "2026-5-12"
+    }
+]
