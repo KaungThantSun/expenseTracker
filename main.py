@@ -2,6 +2,7 @@ import json
 from datetime import datetime, timedelta
 
 expenses = []
+budgets = {}
 
 def display_menu():
     print("\n===== EXPENSE TRACKER =====")
@@ -12,7 +13,10 @@ def display_menu():
     print("5. View spending by category")
     print("6. Delete an expense from the last 30 days")
     print("7. Edit an expense from the last 30 days")
-    print("8. Exit")
+    print("8. View monthly spending report")
+    print("9. View monthly category report")
+    print("10. Set monthly budget")
+    print("11. Exit")
 
 def add_expense():
     print("\n--- Add Expense ---")
@@ -51,6 +55,7 @@ def add_expense():
 
     expenses.append(expense)
     save_expenses()
+    check_budget_warning(date[:7])
     print("Expense added successfully!")
 
 def view_expenses():
@@ -284,6 +289,7 @@ def edit_expense():
         expense["description"] = new_description
 
     save_expenses()
+    check_budget_warning(expense["date"][:7])
     print("Expense updated successfully!")
 
 
@@ -304,14 +310,143 @@ def load_expenses():
         print("Warning: expenses.json has invalid data.")
         expenses = []
 
-    
+def save_budgets():
+    with open("budgets.json", "w") as file:
+        json.dump(budgets, file, indent=4)
+
+
+def load_budgets():
+    global budgets
+
+    try:
+        with open("budgets.json", "r") as file:
+            budgets = json.load(file)
+
+    except FileNotFoundError:
+        budgets = {}
+
+    except json.JSONDecodeError:
+        budgets = {}
+
+def get_month():
+    while True:
+        month = input("Enter month (YYYY-MM): ").strip()
+
+        try:
+            datetime.strptime(month, "%Y-%m")
+            return month
+
+        except ValueError:
+            print("Invalid format. Use YYYY-MM, for example: 2026-09")
+
+def get_expenses_for_month(month):
+    return [
+        expense for expense in expenses
+        if expense["date"].startswith(month)
+    ]
+
+def calculate_month_total(month):
+    month_expenses = get_expenses_for_month(month)
+
+    total = 0
+    for expense in month_expenses:
+        total += expense["amount"]
+
+    return total
+
+def show_monthly_spending_report():
+    month = get_month()
+    month_expenses = get_expenses_for_month(month)
+
+    if not month_expenses:
+        print(f"\nNo expenses found for {month}.")
+        return
+
+    total = calculate_month_total(month)
+
+    print(f"\n--- Monthly Spending Report: {month} ---")
+    print(f"Number of expenses: {len(month_expenses)}")
+    print(f"Total spending: {total:.2f} THB")
+
+    check_budget_warning(month)
+
+def show_monthly_category_report():
+    month = get_month()
+    month_expenses = get_expenses_for_month(month)
+
+    if not month_expenses:
+        print(f"\nNo expenses found for {month}.")
+        return
+
+    category_totals = {}
+
+    for expense in month_expenses:
+        category = expense["category"]
+        amount = expense["amount"]
+
+        if category in category_totals:
+            category_totals[category] += amount
+        else:
+            category_totals[category] = amount
+
+    print(f"\n--- Category Report: {month} ---")
+    print(f"{'Category':<20} {'Total (THB)':>15}")
+    print("-" * 37)
+
+    for category, total in category_totals.items():
+        print(f"{category:<20} {total:>15.2f}")
+
+def set_monthly_budget():
+    month = get_month()
+
+    while True:
+        try:
+            budget = float(input("Enter monthly budget (THB): ").strip())
+
+            if budget > 0:
+                break
+
+            print("Budget must be greater than 0.")
+
+        except ValueError:
+            print("Please enter a valid number.")
+
+    budgets[month] = budget
+    save_budgets()
+
+    print(f"\nBudget for {month} set to {budget:.2f} THB.")
+
+    spent = calculate_month_total(month)
+    remaining = budget - spent
+
+    print(f"Current spending: {spent:.2f} THB")
+    print(f"Remaining budget: {remaining:.2f} THB")
+
+    check_budget_warning(month)
+
+def check_budget_warning(month):
+    if month not in budgets:
+        return
+
+    budget = budgets[month]
+    total_spending = calculate_month_total(month)
+
+    if total_spending >= budget:
+        print("\nWARNING: You have reached or passed your monthly budget!")
+
+        if total_spending > budget:
+            over_budget = total_spending - budget
+            print(f"You are over budget by {over_budget:.2f} THB.")
+
+
 def main():
 
     load_expenses()
+    load_budgets()
 
     while True:
         display_menu()
-        choice = input("Choose an option (1–8): ").strip()
+        choice = input("Choose an option (1–11): ").strip()
 
         if choice == "1":
             add_expense()
@@ -335,11 +470,20 @@ def main():
             edit_expense()
 
         elif choice == "8":
+            show_monthly_spending_report()
+
+        elif choice == "9":
+            show_monthly_category_report()
+
+        elif choice == "10":
+            set_monthly_budget()
+
+        elif choice == "11":
             print("Goodbye!")
             break
-
+        
         else:
-            print("Invalid option. Please enter a number from 1 to 8.")
+            print("Invalid option. Please enter a number from 1 to 11.")
 
 
 if __name__ == "__main__":
